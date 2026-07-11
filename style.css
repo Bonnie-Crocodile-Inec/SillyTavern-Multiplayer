@@ -1,0 +1,6 @@
+.mp-ext label { display: block; margin: 6px 0 2px; font-size: 0.9em; }
+.mp-ext .text_pole { width: 100%; box-sizing: border-box; }
+.mp-ext .mp-row { gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+.mp-ext .mp-input { resize: vertical; margin-bottom: 6px; }
+.mp-ext #mp_status { font-weight: bold; }
+.mp-ext hr { opacity: 0.3; margin: 10px 0; }

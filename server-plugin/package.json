@@ -1,0 +1,8 @@
+{
+  "name": "st-multiplayer",
+  "version": "0.1.0",
+  "description": "Lightweight SSE relay so multiple browsers on the same SillyTavern server can share a group chat.",
+  "main": "index.js",
+  "author": "PiPi & Toru",
+  "license": "AGPL-3.0"
+}
