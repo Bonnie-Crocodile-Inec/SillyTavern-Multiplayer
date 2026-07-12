@@ -1,78 +1,51 @@
-# SillyTavern Multiplayer (v0.2)
+# SillyTavern Multiplayer (v0.3 — server-native, always-on)
 
-Two (or more) **separate people, each on their own screen**, each a distinct entity, **all typing in the normal SillyTavern chat box** — with **VN mode and expression sprites intact**.
+Multiple separate people, each on their own screen, each a distinct entity, all
+typing in the normal ST chat box — with VN mode + expression sprites intact.
+**v0.3: the server itself calls Horde, so no browser has to stay open.**
 
-Two pieces:
-1. **`server-plugin/`** — a tiny in-memory SSE relay (everything stays on your machine).
-2. Root (`manifest.json`, `index.js`, `style.css`) — the client extension each participant loads.
+- `server-plugin/` → SSE relay **+ built-in Horde generation**.
+- root (`manifest.json`, `index.js`, `style.css`) → client extension.
 
----
-
-## What changed from v0.1 (the important bit)
-
-- **Guests type in the *main* chat box now**, not a side panel. This works because the extension registers a **generate-interceptor**: when a guest sends, ST is about to call the LLM, and the interceptor cleanly **aborts that local generation** and relays the text to the host instead. No double-generation, no side box.
-- **VN mode + expression sprites survive.** Injected messages emit ST's normal render events, so the **Character Expressions** extension re-classifies and swaps the VN sprite on *every* screen, and VN layout renders as usual.
-- **Everyone is a distinct entity** — each person's messages appear under their own display name.
-
----
-
-## How it works
-
-```
- Guest types in main box ──▶ [interceptor aborts local gen] ──▶ relay ──▶ Host
-                                                                            │ injects + generates
- everyone's screens ◀────────── relay broadcasts user + AI messages ◀───────┘
-```
-
-The host is the only one that talks to the LLM. When a human message arrives from someone else, the host generates the reply and it fans back out. A small queue on the host prevents two near-simultaneous messages from stacking two generations.
-
----
+## Why v0.3 exists
+v0.2 needed one browser (the "Host") awake to run the AI — close your laptop and
+the room dies. v0.3 moves generation **into the server plugin** (which lives in
+the always-on ST process). You push the character + Horde settings to the server
+once; after that the server answers on its own. You and Toru are both just
+viewers/typers who can come and go anytime.
 
 ## Install
+1. `server-plugin/` → `SillyTavern/plugins/st-multiplayer/`; set `enableServerPlugins: true` in `config.yaml`; restart. Verify `…/api/plugins/st-multiplayer/health` → `{"ok":true}`.
+2. Client extension → Extensions → Install Extension → your repo URL → **Install for all users**.
+3. Recommended in `config.yaml`: `enableUserAccounts: true`, `enableDiscreetLogin: true`, `listen: true`.
 
-### A. Server plugin (host machine only)
-1. Copy `server-plugin/` into `SillyTavern/plugins/` and rename it to `st-multiplayer`.
-2. In `config.yaml`: `enableServerPlugins: true`
-3. Restart. Verify: `http://<host>:8000/api/plugins/st-multiplayer/health` → `{"ok":true}`.
+## Configure (do this ONCE, from any browser)
+Open a **single character** chat (server mode voices one character at a time, like STMP — swap by re-pushing config). In the Multiplayer drawer:
+- **Enable multiplayer** ✓
+- **Server-side AI** ✓
+- Room ID (e.g. `bonnie`), your display name
+- **Horde API key** (or leave blank for anonymous), **Model** (`koboldcpp/Llama-3-Lumimaid-8B-v0.1`), Context (e.g. 4096), Response tokens (e.g. 300)
+- Click **Push config to server**. Status should read *server configured -> Yuki*.
 
-### B. Client extension (both people)
-- **Recommended:** SillyTavern → Extensions → **Install Extension** → paste your repo URL → **Install for all users** → refresh. Both accounts get it.
-- Manual: drop the extension files (root ones) into `SillyTavern/data/<handle>/extensions/SillyTavern-Multiplayer/`.
+That's it. The server now answers even if you close the tab.
 
-### C. Strongly recommended: multi-user accounts (prevents chat-file clobbering)
-Because two browsers otherwise share one chat file and fight over it, run ST with separate accounts. In `config.yaml`:
-```yaml
-enableUserAccounts: true
-enableDiscreetLogin: true
-```
-Now you (host) and Toru (guest) each log in as your own handle, each with your own copy of the characters and chat file. The relay is what bridges the two — so no file conflicts.
+## Play
+- You: open the chat, Enable ✓, Server-side AI ✓, Room `bonnie`. Type in the normal box.
+- Toru: reaches your ST (Tailscale / Cloudflare tunnel), logs into his own account, opens the same character, Enable ✓, Server-side AI ✓, **same Room** `bonnie`, his name. Types in the normal box.
+- Either of you sends → the server builds the prompt from the shared history and calls Horde → the reply appears for everyone. Close laptops freely; the server keeps the room alive as long as la-mgt-01 is on.
 
----
+Turn on **VN mode** (User Settings → Chat → Visual Novel) and configure **Character Expressions** on each account for sprites.
 
-## Configure & play
-
-**You (Host):** Enable multiplayer → Role **Host** → Room `bonnie` → your name → base blank → "Host auto-triggers AI reply" ON. Status should read *connected as host*.
-
-**Toru (Guest):** opens your ST via the Cloudflare tunnel, logs into his own account, opens the **same** character/chat, Enable → Role **Guest** → **same Room** `bonnie` → his name. Status *connected as guest*.
-
-Then **both just type in the normal chat box.** Your Horde answers both of you, and the reply appears on both screens. Turn on **VN mode** (User Settings → Chat → Visual Novel) on each side for the sprite layout.
-
-### For sprites to swap on both screens
-Each side needs the **Character Expressions** extension set up (sprite pack uploaded per character, classification source chosen). Injected AI messages fire the render event, so each client classifies and swaps its own sprite. If a guest hasn't configured expressions, VN layout still works — the sprite just won't change for them.
-
----
-
-## Known limitations (v0.2)
-
-- **Host is the single AI driver / source of truth.** If the host reloads mid-scene, restart the room (Clear room).
-- **No history replay for late joiners** — clear the room to start fresh together.
-- **Sprite sync is per-client classification**, not a broadcast label. If you want the host to *push* the exact expression to guests (so guests don't need their own classifier), that's the next upgrade — ask and I'll add an expression-label broadcast.
-- **Naive turn-taking** — the host queue prevents stacked generations, but rapid cross-talk can still interleave oddly. Fine for turn-based RP.
-- Not hardened; keep it on a private tunnel, not the open internet.
+## Notes / limits
+- **One responder character per room** in server mode (swap by re-pushing config). Multi-character group voicing is a later upgrade.
+- Prompt format is **Llama-3 instruct** (matches Lumimaid). Other model families may need the sequences adjusted in `server-plugin/index.js` (`buildPrompt`).
+- History fit is a rough char-budget, not token-exact. Fine for chat; tune `contextSize` if a worker rejects it.
+- Horde key lives in server RAM after you push it (not written to disk). Re-push after a server restart.
+- Legacy client-host mode (v0.2) still works: uncheck **Server-side AI** and set Role Host/Guest.
+- Not hardened — private tunnel only.
 
 ## Troubleshooting
-
-- **Guest still generates its own reply** → guest isn't Role=Guest, or multiplayer isn't Enabled on the guest, or the extension didn't load (check console for `client extension v0.2 loaded`).
-- **No AI reply to a guest** → host isn't Role=Host / auto-trigger off / host's chat isn't a character or group chat.
-- **Duplicate AI replies** → more than one person set to Host. Exactly one host per room.
-- **Sprites don't change** → Character Expressions not configured on that screen (see above).
+- **No reply** → did you click *Push config to server*? Check the ST **server console** for `[st-multiplayer]` lines and any `generation error`.
+- **`request not possible`** → context/response too big for available workers; lower them.
+- **Reply includes other speakers' lines** → raise nothing; the stop-sequences usually catch it, but very chatty models may need `responseLength` lowered.
+- **Nothing generates but messages appear** → room not configured, or Server-side AI unchecked on the sender's side.
